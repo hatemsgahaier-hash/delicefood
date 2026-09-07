@@ -65,7 +65,7 @@ export default function ClientHome({
 
     const { data: cats } = await supabase
       .from('categories')
-      .select('id, restaurant_id, name, sort_order')
+      .select('id, restaurant_id, name, sort_order, image_url')
       .in('restaurant_id', restaurantIds)
       .order('name');
 

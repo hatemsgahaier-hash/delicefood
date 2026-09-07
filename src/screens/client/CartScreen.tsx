@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import type { Cart, CartItem, Product, Supplement, Drink, Address, Order } from '@/lib/supabase';
-import { Button, Card, Spinner, EmptyState, Select, Badge } from '@/components/ui';
-import { ShoppingCart, Trash2, Minus, Plus, MapPin, CreditCard, Tag, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import type { Cart, CartItem, Product, Supplement, Drink, Sauce, Address, Order } from '@/lib/supabase';
+import { Button, Card, Spinner, EmptyState, Select, Input } from '@/components/ui';
+import { ShoppingCart, Trash2, Minus, Plus, MapPin, CreditCard, Tag, ArrowLeft, CheckCircle2, Store, Phone, Edit3, Check } from 'lucide-react';
 import { formatPrice } from '@/lib/constants';
 
 interface CartRow extends CartItem {
@@ -29,6 +29,15 @@ export default function CartScreen({
   const [placing, setPlacing] = useState(false);
   const [checkoutMode, setCheckoutMode] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [deliveryEnabled, setDeliveryEnabled] = useState(true);
+  const [minDeliveryAmount, setMinDeliveryAmount] = useState(0);
+  const [clientPhone, setClientPhone] = useState<string | null>(null);
+  const [editingAddress, setEditingAddress] = useState(false);
+  const [editLabel, setEditLabel] = useState('');
+  const [editStreet, setEditStreet] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editPostal, setEditPostal] = useState('');
+  const [savingAddress, setSavingAddress] = useState(false);
 
   const loadCart = useCallback(async () => {
     setLoading(true);
@@ -46,6 +55,16 @@ export default function CartScreen({
         .select('*, product:products(name, image_url)')
         .eq('cart_id', c.id);
       setItems((itemsData as CartRow[]) ?? []);
+
+      const { data: restData } = await supabase
+        .from('restaurants')
+        .select('delivery_enabled, min_delivery_amount')
+        .eq('id', c.restaurant_id)
+        .maybeSingle();
+      if (restData) {
+        setDeliveryEnabled((restData as any).delivery_enabled ?? true);
+        setMinDeliveryAmount((restData as any).min_delivery_amount ?? 0);
+      }
     } else {
       setItems([]);
     }
@@ -62,7 +81,35 @@ export default function CartScreen({
         setAddresses((data as Address[]) ?? []);
         if (data && data.length > 0) setSelectedAddressId(data[0].id);
       });
+    supabase.from('profiles').select('phone').eq('id', userId).maybeSingle()
+      .then(({ data }) => setClientPhone((data as any)?.phone ?? null));
   }, [userId]);
+
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
+
+  useEffect(() => {
+    if (selectedAddress) {
+      setEditLabel(selectedAddress.label);
+      setEditStreet(selectedAddress.street);
+      setEditCity(selectedAddress.city);
+      setEditPostal(selectedAddress.postal_code ?? '');
+    }
+  }, [selectedAddressId, selectedAddress]);
+
+  async function saveEditedAddress() {
+    if (!selectedAddress) return;
+    setSavingAddress(true);
+    await supabase.from('addresses').update({
+      label: editLabel,
+      street: editStreet,
+      city: editCity,
+      postal_code: editPostal || null,
+    }).eq('id', selectedAddress.id);
+    const { data: refreshed } = await supabase.from('addresses').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+    setAddresses((refreshed as Address[]) ?? []);
+    setSavingAddress(false);
+    setEditingAddress(false);
+  }
 
   const subtotal = items.reduce(
     (sum, item) => sum + item.unit_price * item.quantity
@@ -70,7 +117,10 @@ export default function CartScreen({
       + (item.drinks ?? []).reduce((s, d) => s + d.price * item.quantity, 0),
     0
   );
-  const deliveryFee = 2.99;
+
+  const meetsDeliveryMin = subtotal >= minDeliveryAmount;
+  const isDelivery = deliveryEnabled && meetsDeliveryMin;
+  const deliveryFee = isDelivery ? 2.99 : 0;
   const discount = appliedPromo === 'BIENVENUE' ? subtotal * 0.1 : 0;
   const total = Math.max(0, subtotal + deliveryFee - discount);
 
@@ -91,8 +141,8 @@ export default function CartScreen({
 
   async function placeOrder() {
     if (!cart || items.length === 0) return;
-    const address = addresses.find((a) => a.id === selectedAddressId);
-    if (!address) return;
+    const address = isDelivery ? addresses.find((a) => a.id === selectedAddressId) : null;
+    if (isDelivery && !address) return;
     setPlacing(true);
     setOrderError(null);
 
@@ -101,12 +151,12 @@ export default function CartScreen({
       .insert({
         client_id: userId,
         restaurant_id: cart.restaurant_id,
-        delivery_address: {
+        delivery_address: address ? {
           label: address.label,
           street: address.street,
           city: address.city,
           postal_code: address.postal_code,
-        },
+        } : { label: 'Sur place', street: '', city: '', postal_code: '' },
         total,
         promo_code: appliedPromo || null,
         status: 'pending',
@@ -120,7 +170,13 @@ export default function CartScreen({
       return;
     }
 
-    const order = orderData as Order;
+    await new Promise((r) => setTimeout(r, 300));
+    const { data: refreshed } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', orderData.id)
+      .maybeSingle();
+    const order = (refreshed ?? orderData) as Order;
 
     const { error: itemsError } = await supabase.from('order_items').insert(
       items.map((item) => ({
@@ -131,6 +187,8 @@ export default function CartScreen({
         unit_price: item.unit_price,
         supplements: item.supplements,
         drinks: item.drinks ?? [],
+        sauces: item.sauces ?? [],
+        ingredients: item.ingredients ?? [],
       }))
     );
 
@@ -174,22 +232,72 @@ export default function CartScreen({
         />
       ) : checkoutMode ? (
         <div className="space-y-4">
-          <Card className="p-5">
-            <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-orange-500" /> Adresse de livraison
-            </h2>
-            {addresses.length === 0 ? (
-              <p className="text-sm text-slate-400">Ajoutez une adresse depuis votre profil.</p>
-            ) : (
-              <Select value={selectedAddressId} onChange={(e) => setSelectedAddressId(e.target.value)}>
-                {addresses.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label} — {a.street}, {a.city}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Card>
+          {isDelivery ? (
+            <Card className="p-5">
+              <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-orange-500" /> Adresse de livraison
+              </h2>
+              {addresses.length === 0 ? (
+                <p className="text-sm text-slate-400">Ajoutez une adresse depuis votre profil.</p>
+              ) : (
+                <div className="space-y-3">
+                  <Select value={selectedAddressId} onChange={(e) => setSelectedAddressId(e.target.value)}>
+                    {addresses.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.label} — {a.street}, {a.city}
+                      </option>
+                    ))}
+                  </Select>
+
+                  {editingAddress && selectedAddress ? (
+                    <div className="space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <Input label="Libellé" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
+                      <Input label="Rue" value={editStreet} onChange={(e) => setEditStreet(e.target.value)} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input label="Ville" value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+                        <Input label="Code postal" value={editPostal} onChange={(e) => setEditPostal(e.target.value)} />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={saveEditedAddress} disabled={savingAddress}>
+                          <Check className="w-4 h-4" /> {savingAddress ? 'Sauvegarde...' : 'Enregistrer'}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingAddress(false)}>Annuler</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-start justify-between p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <div className="text-sm text-slate-600">
+                        <p className="font-medium text-slate-700">{selectedAddress?.label}</p>
+                        <p>{selectedAddress?.street}</p>
+                        <p>{selectedAddress?.city}{selectedAddress?.postal_code ? ` ${selectedAddress.postal_code}` : ''}</p>
+                      </div>
+                      <button onClick={() => setEditingAddress(true)} className="text-xs px-2 py-1 rounded-lg text-blue-600 bg-blue-50 flex items-center gap-1">
+                        <Edit3 className="w-3 h-3" /> Modifier
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 p-3 bg-orange-50 rounded-xl border border-orange-200">
+                    <Phone className="w-4 h-4 text-orange-500 flex-shrink-0" />
+                    <span className="text-sm text-slate-600">
+                      Téléphone : <span className="font-medium text-slate-700">{clientPhone ?? 'Non renseigné'}</span>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </Card>
+          ) : (
+            <Card className="p-5">
+              <h2 className="font-bold text-slate-900 mb-2 flex items-center gap-2">
+                <Store className="w-5 h-5 text-orange-500" /> Sur place
+              </h2>
+              <p className="text-sm text-slate-500">
+                {deliveryEnabled
+                  ? `Le montant minimum de commande pour la livraison est de ${formatPrice(minDeliveryAmount)}. Votre commande sera à récupérer sur place.`
+                  : 'Ce restaurant ne propose pas de livraison. Votre commande sera à récupérer sur place.'}
+              </p>
+            </Card>
+          )}
 
           <Card className="p-5">
             <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
@@ -242,10 +350,12 @@ export default function CartScreen({
                 <span>Sous-total</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Frais de livraison</span>
-                <span>{formatPrice(deliveryFee)}</span>
-              </div>
+              {isDelivery && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Frais de livraison</span>
+                  <span>{formatPrice(deliveryFee)}</span>
+                </div>
+              )}
               {discount > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span>Réduction</span>
@@ -262,7 +372,12 @@ export default function CartScreen({
                 {orderError}
               </div>
             )}
-            <Button onClick={placeOrder} disabled={placing || addresses.length === 0} className="w-full mt-4" size="lg">
+            <Button
+              onClick={placeOrder}
+              disabled={placing || (isDelivery && addresses.length === 0)}
+              className="w-full mt-4"
+              size="lg"
+            >
               {placing ? 'Traitement...' : `Confirmer — ${formatPrice(total)}`}
             </Button>
           </Card>
@@ -276,14 +391,24 @@ export default function CartScreen({
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-slate-900 truncate">{item.product.name}</h3>
+                {item.ingredients && item.ingredients.length > 0 && (
+                  <p className="text-xs text-slate-400 truncate">
+                    {item.ingredients.join(', ')}
+                  </p>
+                )}
                 {item.supplements.length > 0 && (
                   <p className="text-xs text-slate-400 truncate">
-                    {item.supplements.map((s) => s.name).join(', ')}
+                    + {item.supplements.map((s) => s.name).join(', ')}
                   </p>
                 )}
                 {(item.drinks ?? []).length > 0 && (
                   <p className="text-xs text-slate-400 truncate">
-                    {item.drinks.map((d) => d.name).join(', ')}
+                    + {item.drinks.map((d) => d.name).join(', ')}
+                  </p>
+                )}
+                {(item.sauces ?? []).length > 0 && (
+                  <p className="text-xs text-slate-400 truncate">
+                    Sauces: {item.sauces.map((s) => s.name).join(', ')}
                   </p>
                 )}
                 <p className="text-sm font-bold text-orange-600 mt-1">
@@ -313,10 +438,12 @@ export default function CartScreen({
                 <span>Sous-total</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Frais de livraison</span>
-                <span>{formatPrice(deliveryFee)}</span>
-              </div>
+              {isDelivery && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Frais de livraison</span>
+                  <span>{formatPrice(deliveryFee)}</span>
+                </div>
+              )}
               <div className="border-t border-slate-100 pt-2 flex justify-between font-bold text-slate-900 text-base">
                 <span>Total</span>
                 <span>{formatPrice(subtotal + deliveryFee)}</span>
@@ -337,7 +464,9 @@ export async function addToCart(
   restaurantId: string,
   product: Product,
   supplements: Supplement[],
-  drinks: Drink[]
+  drinks: Drink[],
+  sauces: Sauce[],
+  ingredients: string[]
 ) {
   let { data: cart, error } = await supabase
     .from('carts')
@@ -375,5 +504,7 @@ export async function addToCart(
     unit_price: unitPrice,
     supplements: supplements.map((s) => ({ id: s.id, name: s.name, price: s.price })),
     drinks: drinks.map((d) => ({ id: d.id, name: d.name, price: d.price })),
+    sauces: sauces.map((s) => ({ id: s.id, name: s.name, price: s.price })),
+    ingredients,
   });
 }

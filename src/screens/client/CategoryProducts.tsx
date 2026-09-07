@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import type { Category, Restaurant, Product, Supplement, Drink } from '@/lib/supabase';
+import type { Category, Restaurant, Product, Supplement, Drink, Sauce } from '@/lib/supabase';
 import { Card, Spinner, EmptyState, Button, Badge } from '@/components/ui';
-import { ArrowLeft, UtensilsCrossed, Plus, Tag, Star, MapPin, CupSoda, Leaf, FlaskConical, Check } from 'lucide-react';
+import { ArrowLeft, UtensilsCrossed, Plus, Tag, Star, MapPin, CupSoda, Leaf, FlaskConical, Check, Droplet } from 'lucide-react';
 import { formatPrice } from '@/lib/constants';
 
 interface ProductWithSupplements extends Product {
+  sauces?: Sauce[];
   supplements?: Supplement[];
   drinks?: Drink[];
+  
 }
 
 export default function CategoryProducts({
@@ -19,14 +21,16 @@ export default function CategoryProducts({
   category: Category;
   restaurant: Restaurant;
   onBack: () => void;
-  onAddToCart: (product: Product, supplements: Supplement[], drinks: Drink[]) => void;
+  onAddToCart: (product: Product, supplements: Supplement[], drinks: Drink[], sauces: Sauce[], ingredients: string[]) => void;
 }) {
   const [products, setProducts] = useState<ProductWithSupplements[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<ProductWithSupplements | null>(null);
   const [selectedSupplements, setSelectedSupplements] = useState<string[]>([]);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>([]);
+   const [selectedSauces, setSelectedSauces] = useState<string[]>([]);
   const [selectedDrinks, setSelectedDrinks] = useState<string[]>([]);
+ 
   const [ingredientImages, setIngredientImages] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
@@ -46,6 +50,14 @@ export default function CategoryProducts({
   }
 
   async function openProduct(product: Product) {
+     const { data: sauceData } = await supabase
+      .from('product_sauces')
+      .select('sauce_id, sauces(id, name, image_url, is_available)')
+      .eq('product_id', product.id);
+    const allSauces: Sauce[] = (sauceData ?? [])
+      .map((row: any) => row.sauces)
+      .filter(Boolean);
+    const availableSauces = allSauces.filter((s) => s.is_available);
     const { data: suppData } = await supabase
       .from('product_supplements')
       .select('supplement_id, supplements(id, name, price, image_url, is_available)')
@@ -64,6 +76,8 @@ export default function CategoryProducts({
       .filter(Boolean);
     const availableDrinks = allDrinks.filter((d) => d.is_available);
 
+   
+
     const { data: restoIngs } = await supabase
       .from('ingredients')
       .select('name, image_url, is_available')
@@ -79,11 +93,18 @@ export default function CategoryProducts({
       return true;
     });
 
-    setSelectedProduct({ ...product, ingredients: availableIngs, supplements: supps, drinks: availableDrinks });
-    setSelectedSupplements(supps.map((s) => s.id));
+    setSelectedProduct({ ...product, ingredients: availableIngs, sauces: availableSauces, supplements: supps, drinks: availableDrinks });
+    setSelectedSauces([]);
+    setSelectedSupplements([]);
     setSelectedIngredients(availableIngs);
     setSelectedDrinks([]);
+    
     setIngredientImages(imgMap);
+  }
+    function toggleSauce(id: string) {
+    setSelectedSauces((prev) =>
+      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
+    );
   }
 
   function toggleSupplement(id: string) {
@@ -98,6 +119,8 @@ export default function CategoryProducts({
     );
   }
 
+
+
   function handleAdd() {
     if (!selectedProduct) return;
     const supps = (selectedProduct.supplements ?? []).filter((s) =>
@@ -106,7 +129,10 @@ export default function CategoryProducts({
     const drks = (selectedProduct.drinks ?? []).filter((d) =>
       selectedDrinks.includes(d.id)
     );
-    onAddToCart(selectedProduct, supps, drks);
+    const scs = (selectedProduct.sauces ?? []).filter((s) =>
+      selectedSauces.includes(s.id)
+    );
+    onAddToCart(selectedProduct, supps, drks, scs, selectedIngredients);
     setSelectedProduct(null);
   }
 
@@ -238,6 +264,40 @@ export default function CategoryProducts({
                   </div>
                 </div>
               )}
+{selectedProduct.sauces && selectedProduct.sauces.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2">Sauces</h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    {selectedProduct.sauces.map((s) => {
+                      const checked = selectedSauces.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => toggleSauce(s.id)}
+                          className={`flex items-center gap-2 p-2 rounded-xl border transition-all text-left ${
+                            checked ? 'border-orange-400 bg-orange-50' : 'border-slate-200 bg-slate-50'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                            {s.image_url ? (
+                              <img src={s.image_url} alt={s.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <Droplet className="w-4 h-4 text-slate-300" />
+                            )}
+                          </div>
+                          <span className={`flex-1 text-xs font-medium truncate ${checked ? 'text-slate-700' : 'text-slate-400'}`}>{s.name}</span>
+                          <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
+                            checked ? 'bg-orange-500' : 'border border-slate-300'
+                          }`}>
+                            {checked && <Check className="w-3 h-3 text-white" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {selectedProduct.supplements && selectedProduct.supplements.length > 0 && (
                 <div className="mb-4">
@@ -301,6 +361,7 @@ export default function CategoryProducts({
                 </div>
               )}
 
+              
               <Button onClick={handleAdd} className="w-full" size="lg">
                 Ajouter au panier — {formatPrice(
                   (selectedProduct.promotion_price && selectedProduct.promotion_price < selectedProduct.price

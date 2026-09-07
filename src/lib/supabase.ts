@@ -48,6 +48,9 @@ export interface Restaurant {
   cover_url: string | null;
   is_open: boolean;
   rating: number;
+  delivery_enabled: boolean;
+  min_delivery_amount: number;
+  auto_accept_orders: boolean;
   created_at: string;
 }
 
@@ -107,6 +110,15 @@ export interface Drink {
   is_available: boolean;
 }
 
+export interface Sauce {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  price: number;
+  image_url: string | null;
+  is_available: boolean;
+}
+
 export interface Cart {
   id: string;
   user_id: string;
@@ -122,6 +134,8 @@ export interface CartItem {
   unit_price: number;
   supplements: { id: string; name: string; price: number }[];
   drinks: { id: string; name: string; price: number }[];
+  sauces: { id: string; name: string; price: number }[];
+  ingredients: string[];
 }
 
 export interface Order {
@@ -163,6 +177,8 @@ export interface OrderItem {
   unit_price: number;
   supplements: { name: string; price: number }[];
   drinks: { name: string; price: number }[];
+  sauces: { name: string; price: number }[];
+  ingredients: string[];
 }
 
 export interface Delivery {

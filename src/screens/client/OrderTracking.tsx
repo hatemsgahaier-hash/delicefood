@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import type { Order, OrderItem, Restaurant, Delivery } from '@/lib/supabase';
 import { Card, Spinner, Button, Badge, EmptyState } from '@/components/ui';
 import { Package, MapPin, Clock, Star, X, CheckCircle2, Bike } from 'lucide-react';
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_WORKFLOW, formatPrice, formatDate } from '@/lib/constants';
+import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_WORKFLOW, PICKUP_WORKFLOW, formatPrice, formatDate, orderNumber } from '@/lib/constants';
 
 interface OrderWithDetails extends Order {
   restaurant: Restaurant;
@@ -29,7 +29,16 @@ export default function OrderTracking({
   useEffect(() => {
     loadOrder();
     const interval = setInterval(loadOrder, 5000);
-    return () => clearInterval(interval);
+    const channel = supabase
+      .channel(`order-${orderId}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${orderId}` }, () => {
+        loadOrder();
+      })
+      .subscribe();
+    return () => {
+      clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
   }, [orderId]);
 
   async function loadOrder() {
@@ -81,6 +90,7 @@ export default function OrderTracking({
   if (!order) return <EmptyState icon={<Package className="w-8 h-8" />} title="Commande introuvable" message="Cette commande n'existe pas." />;
 
   const currentStepIndex = ORDER_WORKFLOW.indexOf(order.status);
+  const isPickup = !order.delivery_address.street || order.delivery_address.label === 'Sur place';
   const canCancel = ['pending', 'accepted', 'preparing'].includes(order.status);
   const canReview = order.status === 'delivered' && !hasReviewed;
   const hasDriver = order.deliveries?.[0]?.driver_id;
@@ -93,7 +103,7 @@ export default function OrderTracking({
 
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Commande #{order.id.slice(0, 8)}</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Commande N°{orderNumber(order.id)}</h1>
           <p className="text-sm text-slate-400">{formatDate(order.created_at)}</p>
         </div>
         <Badge className={ORDER_STATUS_COLORS[order.status]}>
@@ -104,9 +114,10 @@ export default function OrderTracking({
       {order.status !== 'cancelled' && order.status !== 'refused' && (
         <Card className="p-6 mb-6">
           <div className="flex items-center justify-between">
-            {ORDER_WORKFLOW.map((step, i) => {
-              const isDone = i <= currentStepIndex;
-              const isCurrent = i === currentStepIndex;
+            {(isPickup ? PICKUP_WORKFLOW : ORDER_WORKFLOW).map((step, i) => {
+              const stepIndex = (isPickup ? PICKUP_WORKFLOW : ORDER_WORKFLOW).indexOf(order.status);
+              const isDone = i <= stepIndex;
+              const isCurrent = i === stepIndex;
               return (
                 <div key={step} className="flex items-center flex-1 last:flex-none">
                   <div className="flex flex-col items-center gap-2">
@@ -119,8 +130,8 @@ export default function OrderTracking({
                       {ORDER_STATUS_LABELS[step]}
                     </span>
                   </div>
-                  {i < ORDER_WORKFLOW.length - 1 && (
-                    <div className={`flex-1 h-1 mx-1 rounded-full transition-all ${i < currentStepIndex ? 'bg-orange-500' : 'bg-slate-100'}`} />
+                  {i < (isPickup ? PICKUP_WORKFLOW : ORDER_WORKFLOW).length - 1 && (
+                    <div className={`flex-1 h-1 mx-1 rounded-full transition-all ${i < stepIndex ? 'bg-orange-500' : 'bg-slate-100'}`} />
                   )}
                 </div>
               );

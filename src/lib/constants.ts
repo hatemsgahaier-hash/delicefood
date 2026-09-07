@@ -57,8 +57,22 @@ export const ORDER_WORKFLOW: OrderStatus[] = [
   'delivered',
 ];
 
+export const PICKUP_WORKFLOW: OrderStatus[] = [
+  'pending',
+  'accepted',
+  'preparing',
+  'ready',
+  'delivered',
+];
+
 export function formatPrice(value: number): string {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(value);
+}
+
+export function orderNumber(orderId: string): string {
+  let hash = 0;
+  for (let i = 0; i < orderId.length; i++) hash = (hash * 31 + orderId.charCodeAt(i)) >>> 0;
+  return String(hash % 100000).padStart(5, '0');
 }
 
 export function formatDate(value: string): string {

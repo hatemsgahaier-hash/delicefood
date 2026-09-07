@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { supabase } from '@/lib/supabase';
 import AuthScreen from '@/screens/AuthScreen';
 import ClientHome from '@/screens/client/ClientHome';
 import CategoryProducts from '@/screens/client/CategoryProducts';
@@ -11,7 +12,7 @@ import ProfileScreen from '@/screens/ProfileScreen';
 import RestaurateurDashboard from '@/screens/restaurateur/RestaurateurDashboard';
 import LivreurDashboard from '@/screens/livreur/LivreurDashboard';
 import NotificationBell from '@/components/NotificationBell';
-import type { Restaurant, Order, Product, Supplement, Drink, Category } from '@/lib/supabase';
+import type { Restaurant, Order, Product, Supplement, Drink, Sauce, Category } from '@/lib/supabase';
 import { addToCart } from '@/screens/client/CartScreen';
 import { Home, ShoppingCart, Clock, User, UtensilsCrossed, Bike, Bell } from 'lucide-react';
 import { Spinner } from '@/components/ui';
@@ -53,12 +54,33 @@ function ClientApp() {
   const { session } = useAuth();
   const [view, setView] = useState<ClientView>({ name: 'home' });
   const [toast, setToast] = useState<string | null>(null);
+  const [cartCount, setCartCount] = useState(0);
 
-  async function handleAddToCart(product: Product, supplements: Supplement[], drinks: Drink[]) {
+  const refreshCartCount = useCallback(async () => {
     if (!session) return;
-    await addToCart(session.user.id, product.restaurant_id, product, supplements, drinks);
+    const { data: cart } = await supabase
+      .from('carts')
+      .select('id')
+      .eq('user_id', session.user.id)
+      .maybeSingle();
+    if (!cart) { setCartCount(0); return; }
+    const { count } = await supabase
+      .from('cart_items')
+      .select('*', { count: 'exact', head: true })
+      .eq('cart_id', cart.id);
+    setCartCount(count ?? 0);
+  }, [session]);
+
+  useEffect(() => {
+    refreshCartCount();
+  }, [refreshCartCount]);
+
+  async function handleAddToCart(product: Product, supplements: Supplement[], drinks: Drink[], sauces: Sauce[], ingredients: string[]) {
+    if (!session) return;
+    await addToCart(session.user.id, product.restaurant_id, product, supplements, drinks, sauces, ingredients);
     setToast('Produit ajouté au panier');
     setTimeout(() => setToast(null), 2000);
+    refreshCartCount();
   }
 
   const navActive = ['home', 'cart', 'history', 'profile'].includes(view.name) ? view.name : 'home';
@@ -97,7 +119,7 @@ function ClientApp() {
         <CartScreen
           userId={session!.user.id}
           onBack={() => setView({ name: 'home' })}
-          onOrderPlaced={(order: Order) => setView({ name: 'tracking', orderId: order.id })}
+          onOrderPlaced={(order: Order) => { refreshCartCount(); setView({ name: 'tracking', orderId: order.id }); }}
         />
       )}
       {view.name === 'tracking' && (
@@ -117,7 +139,7 @@ function ClientApp() {
       <BottomNav
         items={[
           { key: 'home', icon: Home, label: 'Accueil' },
-          { key: 'cart', icon: ShoppingCart, label: 'Panier' },
+          { key: 'cart', icon: ShoppingCart, label: 'Panier', badge: cartCount },
           { key: 'history', icon: Clock, label: 'Commandes' },
           { key: 'profile', icon: User, label: 'Profil' },
         ]}
@@ -171,7 +193,7 @@ function BottomNav({
   active,
   onChange,
 }: {
-  items: { key: string; icon: typeof Home; label: string }[];
+  items: { key: string; icon: typeof Home; label: string; badge?: number }[];
   active: string;
   onChange: (key: string) => void;
 }) {
@@ -185,11 +207,18 @@ function BottomNav({
             <button
               key={item.key}
               onClick={() => onChange(item.key)}
-              className={`flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all ${
+              className={`relative flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all ${
                 isActive ? 'text-orange-600' : 'text-slate-400 hover:text-slate-600'
               }`}
             >
-              <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
+              <div className="relative">
+                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
+                {item.badge != null && item.badge > 0 && (
+                  <span className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+              </div>
               <span className="text-xs font-medium">{item.label}</span>
             </button>
           );

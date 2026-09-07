@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import type { Order, Restaurant } from '@/lib/supabase';
 import { Card, Spinner, EmptyState, Badge } from '@/components/ui';
 import { Clock, MapPin } from 'lucide-react';
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, formatDate, formatPrice } from '@/lib/constants';
+import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, formatDate, formatPrice, orderNumber } from '@/lib/constants';
 
 interface OrderWithRestaurant extends Order {
   restaurant: Restaurant;
@@ -52,7 +52,7 @@ export default function OrderHistory({
               <div className="flex items-start justify-between mb-2">
                 <div>
                   <h3 className="font-bold text-slate-900">{order.restaurant.name}</h3>
-                  <p className="text-xs text-slate-400">{formatDate(order.created_at)}</p>
+                  <p className="text-xs text-slate-400">N°{orderNumber(order.id)} — {formatDate(order.created_at)}</p>
                 </div>
                 <Badge className={ORDER_STATUS_COLORS[order.status]}>
                   {ORDER_STATUS_LABELS[order.status]}
