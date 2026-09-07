@@ -1805,6 +1805,7 @@ function RestaurantFormModal({
   const [phone, setPhone] = useState(existing?.phone ?? '');
   const [logoUrl, setLogoUrl] = useState(existing?.logo_url ?? '');
   const [coverUrl, setCoverUrl] = useState(existing?.cover_url ?? '');
+  const [backgroundUrl, setBackgroundUrl] = useState(existing?.background_image_url ?? '');
   const [isOpen, setIsOpen] = useState(existing?.is_open ?? true);
   const [saving, setSaving] = useState(false);
 
@@ -1812,7 +1813,8 @@ function RestaurantFormModal({
     if (existing) {
       setName(existing.name); setDescription(existing.description ?? ''); setAddress(existing.address);
       setCity(existing.city); setPhone(existing.phone ?? ''); setLogoUrl(existing.logo_url ?? '');
-      setCoverUrl(existing.cover_url ?? ''); setIsOpen(existing.is_open);
+      setCoverUrl(existing.cover_url ?? ''); setBackgroundUrl(existing.background_image_url ?? '');
+      setIsOpen(existing.is_open);
     }
   }, [existing, open]);
 
@@ -1823,6 +1825,7 @@ function RestaurantFormModal({
       owner_id: profile.id,
       name, description: description || null, address, city,
       phone: phone || null, logo_url: logoUrl || null, cover_url: coverUrl || null,
+      background_image_url: backgroundUrl || null,
       is_open: isOpen,
     };
     if (existing) {
@@ -1845,8 +1848,9 @@ function RestaurantFormModal({
           <Input label="Ville" value={city} onChange={(e) => setCity(e.target.value)} />
           <Input label="Téléphone" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
-        <Input label="URL Logo" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://..." />
-        <Input label="URL Cover" value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} placeholder="https://..." />
+        <ImageUpload label="Logo" value={logoUrl} onChange={setLogoUrl} folder={`logos/${profile?.id ?? 'temp'}`} />
+        <ImageUpload label="Image de couverture" value={coverUrl} onChange={setCoverUrl} folder={`covers/${existing?.id ?? 'new'}`} />
+        <ImageUpload label="Image d'arrière-plan" value={backgroundUrl} onChange={setBackgroundUrl} folder={`backgrounds/${existing?.id ?? 'new'}`} />
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} className="w-4 h-4 accent-orange-500" />
           Restaurant ouvert

@@ -46,6 +46,7 @@ export interface Restaurant {
   phone: string | null;
   logo_url: string | null;
   cover_url: string | null;
+  background_image_url: string | null;
   is_open: boolean;
   rating: number;
   delivery_enabled: boolean;
