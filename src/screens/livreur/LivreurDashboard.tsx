@@ -2,9 +2,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import type { Delivery, Order, Restaurant, OrderItem } from '@/lib/supabase';
-import { Card, Spinner, Button, Badge, EmptyState } from '@/components/ui';
-import { Bike, Package, MapPin, Clock, CheckCircle2, Navigation, Star } from 'lucide-react';
-import { DELIVERY_STATUS_LABELS, DELIVERY_STATUS_COLORS, ORDER_STATUS_LABELS, formatPrice, formatDate } from '@/lib/constants';
+import { Card, Spinner, Button, Badge, EmptyState, Modal } from '@/components/ui';
+import { Bike, Package, MapPin, Clock, CheckCircle2, Navigation, Star, Info, User, Phone, Home } from 'lucide-react';
+import { DELIVERY_STATUS_LABELS, DELIVERY_STATUS_COLORS, ORDER_STATUS_LABELS, formatPrice, formatDate, orderNumber } from '@/lib/constants';
 import NotificationBell from '@/components/NotificationBell';
 
 interface DeliveryWithOrder extends Delivery {
@@ -18,6 +18,9 @@ export default function LivreurDashboard() {
   const [tab, setTab] = useState<Tab>('available');
   const [deliveries, setDeliveries] = useState<DeliveryWithOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [infoDelivery, setInfoDelivery] = useState<DeliveryWithOrder | null>(null);
+  const [infoClient, setInfoClient] = useState<{ full_name: string; phone: string | null } | null>(null);
+  const [infoLoading, setInfoLoading] = useState(false);
 
   const loadDeliveries = useCallback(async () => {
     if (!profile) return;
@@ -72,6 +75,24 @@ export default function LivreurDashboard() {
     loadDeliveries();
   }
 
+  async function openInfo(delivery: DeliveryWithOrder) {
+    setInfoDelivery(delivery);
+    setInfoClient(null);
+    setInfoLoading(true);
+    const { data } = await supabase
+      .from('profiles')
+      .select('full_name, phone')
+      .eq('id', delivery.order.client_id)
+      .maybeSingle();
+    setInfoClient(data as { full_name: string; phone: string | null } | null);
+    setInfoLoading(false);
+  }
+
+  function closeInfo() {
+    setInfoDelivery(null);
+    setInfoClient(null);
+  }
+
   if (loading) return <Spinner />;
 
   return (
@@ -122,7 +143,7 @@ export default function LivreurDashboard() {
             <Card key={delivery.id} className="p-4">
               <div className="flex items-start justify-between mb-3">
                 <div>
-                  <span className="font-bold text-slate-900">#{delivery.order.id.slice(0, 8)}</span>
+                  <span className="font-bold text-slate-900">N°{orderNumber(delivery.order.id)}</span>
                   <p className="text-xs text-slate-400">{formatDate(delivery.assigned_at)}</p>
                 </div>
                 {tab !== 'available' && (
@@ -168,6 +189,9 @@ export default function LivreurDashboard() {
                     <CheckCircle2 className="w-4 h-4" /> Accepter
                   </Button>
                   <Button size="sm" variant="danger" onClick={() => refuseDelivery(delivery.id)}>Refuser</Button>
+                  <Button size="sm" variant="outline" onClick={() => openInfo(delivery)}>
+                    <Info className="w-4 h-4" /> Information
+                  </Button>
                 </div>
               )}
 
@@ -193,6 +217,9 @@ export default function LivreurDashboard() {
                       <CheckCircle2 className="w-4 h-4" /> Marquer comme livrée
                     </Button>
                   )}
+                  <Button size="sm" variant="outline" onClick={() => openInfo(delivery)}>
+                    <Info className="w-4 h-4" /> Information
+                  </Button>
                 </div>
               )}
 
@@ -205,6 +232,86 @@ export default function LivreurDashboard() {
           ))}
         </div>
       )}
+
+      <Modal open={!!infoDelivery} onClose={closeInfo} title="Informations de la commande">
+        {infoDelivery && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-slate-400">Numéro de commande</p>
+                <p className="text-lg font-bold text-slate-900">N°{orderNumber(infoDelivery.order.id)}</p>
+              </div>
+              <Badge className={DELIVERY_STATUS_COLORS[infoDelivery.status]}>
+                {DELIVERY_STATUS_LABELS[infoDelivery.status]}
+              </Badge>
+            </div>
+
+            <div className="border-t border-slate-100 pt-3">
+              <p className="text-sm text-slate-400 mb-2">Client</p>
+              {infoLoading ? (
+                <p className="text-sm text-slate-400">Chargement...</p>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm text-slate-700">
+                    <User className="w-4 h-4 text-slate-400" />
+                    <span className="font-medium">{infoClient?.full_name ?? '—'}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-slate-700">
+                    <Phone className="w-4 h-4 text-slate-400" />
+                    <span>{infoClient?.phone ?? '—'}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-slate-100 pt-3">
+              <p className="text-sm text-slate-400 mb-2">Adresse de livraison</p>
+              <div className="flex items-start gap-2 text-sm text-slate-700">
+                <Home className="w-4 h-4 text-slate-400 mt-0.5" />
+                <div>
+                  <p className="font-medium">{infoDelivery.order.delivery_address.label}</p>
+                  <p>{infoDelivery.order.delivery_address.street}</p>
+                  <p>{infoDelivery.order.delivery_address.city}{infoDelivery.order.delivery_address.postal_code ? ` ${infoDelivery.order.delivery_address.postal_code}` : ''}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-3">
+              <p className="text-sm text-slate-400 mb-2">Articles</p>
+              {infoDelivery.order.order_items.map((item) => (
+                <div key={item.id} className="py-2 border-b border-slate-50 last:border-0">
+                  <div className="flex justify-between text-sm">
+                    <span className="font-medium text-slate-700">{item.quantity}× {item.name}</span>
+                    <span>{formatPrice(item.unit_price * item.quantity)}</span>
+                  </div>
+                  {item.ingredients && item.ingredients.length > 0 && (
+                    <p className="text-xs text-slate-400 mt-1 ml-4">Ingrédients: {item.ingredients.join(', ')}</p>
+                  )}
+                  {item.supplements && item.supplements.length > 0 && (
+                    <p className="text-xs text-slate-400 mt-1 ml-4">+ Suppléments: {item.supplements.map((s) => s.name).join(', ')}</p>
+                  )}
+                  {item.drinks && item.drinks.length > 0 && (
+                    <p className="text-xs text-slate-400 mt-1 ml-4">+ Boissons: {item.drinks.map((d) => d.name).join(', ')}</p>
+                  )}
+                  {item.sauces && item.sauces.length > 0 && (
+                    <p className="text-xs text-slate-400 mt-1 ml-4">Sauces: {item.sauces.map((s) => s.name).join(', ')}</p>
+                  )}
+                </div>
+              ))}
+              <div className="border-t border-slate-100 pt-2 flex justify-between font-bold">
+                <span>Total</span><span>{formatPrice(infoDelivery.order.total)}</span>
+              </div>
+            </div>
+
+            {infoDelivery.order.notes && (
+              <div className="border-t border-slate-100 pt-3">
+                <p className="text-sm text-slate-400">Notes</p>
+                <p className="text-slate-600">{infoDelivery.order.notes}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
