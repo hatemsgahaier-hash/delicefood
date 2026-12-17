@@ -1,0 +1,2 @@
+[functions.vote-otp]
+verify_jwt = false

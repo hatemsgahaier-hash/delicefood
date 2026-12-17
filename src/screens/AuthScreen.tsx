@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import type { Role } from '@/lib/supabase';
-import { UtensilsCrossed, Bike, User, Mail, Lock, Phone, Car, ArrowRight, Loader2, Eye, EyeOff } from 'lucide-react';
+import { Bike, User, Mail, Lock, Phone, Car, ArrowRight, Loader2, Eye, EyeOff, MapPin } from 'lucide-react';
 
 const ROLES: { value: Role; label: string; icon: typeof User; description: string }[] = [
   { value: 'client', label: 'Client', icon: User, description: 'Commander des repas' },
-  { value: 'restaurateur', label: 'Restaurateur', icon: UtensilsCrossed, description: 'Gérer mon restaurant' },
-  { value: 'livreur', label: 'Livreur', icon: Bike, description: 'Livrer des commandes' },
+  //{ value: 'restaurateur', label: 'Restaurateur', icon: UtensilsCrossed, description: 'Gérer mon restaurant' },
+ // { value: 'livreur', label: 'Livreur', icon: Bike, description: 'Livrer des commandes' },
 ];
 
 export default function AuthScreen() {
@@ -17,6 +17,9 @@ export default function AuthScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [vehicleInfo, setVehicleInfo] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [role, setRole] = useState<Role>('client');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -31,7 +34,7 @@ export default function AuthScreen() {
       const { error } = await signIn(email, password, rememberMe);
       if (error) setError(error);
     } else {
-      const { error } = await signUp(email, password, fullName, role, phone, vehicleInfo);
+      const { error } = await signUp(email, password, fullName, role, phone, vehicleInfo, address, city, postalCode);
       if (error) setError(error);
     }
     setBusy(false);
@@ -41,11 +44,11 @@ export default function AuthScreen() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-orange-50 to-amber-50 p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 shadow-lg shadow-orange-500/30 mb-4">
-            <UtensilsCrossed className="w-8 h-8 text-white" />
+          <div className="inline-flex items-center justify-center w-24 h-24 rounded-2xl bg-white shadow-lg shadow-orange-500/20 mb-4 overflow-hidden">
+            <img src="/pacha.jpg" alt="Le Pacha Kebab" className="w-full h-full object-cover" />
           </div>
-          <h1 className="text-3xl font-bold text-slate-900">FoodExpress</h1>
-          <p className="text-slate-500 mt-1">Votre plateforme de livraison de repas</p>
+          <h1 className="text-3xl font-bold text-slate-900">Restaurant Délice</h1>
+          <p className="text-slate-500 mt-1">Votre plateforme de repas</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-8">
@@ -144,9 +147,49 @@ export default function AuthScreen() {
               <Field icon={<Phone className="w-4 h-4" />}>
                 <input
                   type="tel"
+                  required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Téléphone (optionnel)"
+                  placeholder="Téléphone"
+                  className="w-full bg-transparent outline-none text-sm text-slate-900 placeholder-slate-400"
+                />
+              </Field>
+            )}
+
+            {mode === 'register' && role === 'client' && (
+              <Field icon={<MapPin className="w-4 h-4" />}>
+                <input
+                  type="text"
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Adresse"
+                  className="w-full bg-transparent outline-none text-sm text-slate-900 placeholder-slate-400"
+                />
+              </Field>
+            )}
+
+            {mode === 'register' && role === 'client' && (
+              <Field icon={<MapPin className="w-4 h-4" />}>
+                <input
+                  type="text"
+                  required
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Ville"
+                  className="w-full bg-transparent outline-none text-sm text-slate-900 placeholder-slate-400"
+                />
+              </Field>
+            )}
+
+            {mode === 'register' && role === 'client' && (
+              <Field icon={<MapPin className="w-4 h-4" />}>
+                <input
+                  type="text"
+                  required
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                  placeholder="Code postal"
                   className="w-full bg-transparent outline-none text-sm text-slate-900 placeholder-slate-400"
                 />
               </Field>

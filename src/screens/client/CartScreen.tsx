@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Cart, CartItem, Product, Supplement, Drink, Sauce, Address, Order } from '@/lib/supabase';
 import { Button, Card, Spinner, EmptyState, Select, Input } from '@/components/ui';
-import { ShoppingCart, Trash2, Minus, Plus, MapPin, CreditCard, Tag, ArrowLeft, CheckCircle2, Store, Phone, Edit3, Check } from 'lucide-react';
+import { ShoppingCart, Trash2, Minus, Plus, MapPin, CreditCard, Tag, ArrowLeft, CheckCircle2, Store, Phone, Edit3, Check, Bike } from 'lucide-react';
 import { formatPrice } from '@/lib/constants';
 
 interface CartRow extends CartItem {
@@ -31,6 +31,7 @@ export default function CartScreen({
   const [orderError, setOrderError] = useState<string | null>(null);
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [minDeliveryAmount, setMinDeliveryAmount] = useState(0);
+  const [orderType, setOrderType] = useState<'delivery' | 'onsite'>('delivery');
   const [clientPhone, setClientPhone] = useState<string | null>(null);
   const [editingAddress, setEditingAddress] = useState(false);
   const [editLabel, setEditLabel] = useState('');
@@ -119,7 +120,8 @@ export default function CartScreen({
   );
 
   const meetsDeliveryMin = subtotal >= minDeliveryAmount;
-  const isDelivery = deliveryEnabled && meetsDeliveryMin;
+  const canDeliver = deliveryEnabled && meetsDeliveryMin;
+  const isDelivery = orderType === 'delivery' && canDeliver;
   const deliveryFee = isDelivery ? 2.99 : 0;
   const discount = appliedPromo === 'BIENVENUE' ? subtotal * 0.1 : 0;
   const total = Math.max(0, subtotal + deliveryFee - discount);
@@ -142,7 +144,7 @@ export default function CartScreen({
   async function placeOrder() {
     if (!cart || items.length === 0) return;
     const address = isDelivery ? addresses.find((a) => a.id === selectedAddressId) : null;
-    if (isDelivery && !address) return;
+    if (isDelivery && !address) { setOrderError('Veuillez sélectionner une adresse de livraison.'); setPlacing(false); return; }
     setPlacing(true);
     setOrderError(null);
 
@@ -232,6 +234,44 @@ export default function CartScreen({
         />
       ) : checkoutMode ? (
         <div className="space-y-4">
+          {canDeliver && (
+            <Card className="p-5">
+              <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
+                <Store className="w-5 h-5 text-orange-500" /> Type de commande
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => setOrderType('delivery')}
+                  className={`p-4 rounded-xl border-2 text-center transition-all ${
+                    orderType === 'delivery'
+                      ? 'border-orange-500 bg-orange-50 text-orange-700'
+                      : 'border-slate-200 text-slate-500 hover:border-slate-300'
+                  }`}
+                >
+                  <Bike className="w-6 h-6 mx-auto mb-2" />
+                  <span className="block text-sm font-semibold">Livraison</span>
+                  <span className="block text-xs text-slate-400 mt-1">+{formatPrice(2.99)}</span>
+                </button>
+                <button
+                  onClick={() => setOrderType('onsite')}
+                  className={`p-4 rounded-xl border-2 text-center transition-all ${
+                    orderType === 'onsite'
+                      ? 'border-orange-500 bg-orange-50 text-orange-700'
+                      : 'border-slate-200 text-slate-500 hover:border-slate-300'
+                  }`}
+                >
+                  <Store className="w-6 h-6 mx-auto mb-2" />
+                  <span className="block text-sm font-semibold">Sur place</span>
+                  <span className="block text-xs text-slate-400 mt-1">Récupérer au restaurant</span>
+                </button>
+              </div>
+              {!meetsDeliveryMin && orderType === 'delivery' && (
+                <p className="text-xs text-amber-600 mt-2">
+                  Montant minimum pour la livraison: {formatPrice(minDeliveryAmount)}. Choisissez « Sur place » ou ajoutez des articles.
+                </p>
+              )}
+            </Card>
+          )}
           {isDelivery ? (
             <Card className="p-5">
               <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
@@ -292,9 +332,7 @@ export default function CartScreen({
                 <Store className="w-5 h-5 text-orange-500" /> Sur place
               </h2>
               <p className="text-sm text-slate-500">
-                {deliveryEnabled
-                  ? `Le montant minimum de commande pour la livraison est de ${formatPrice(minDeliveryAmount)}. Votre commande sera à récupérer sur place.`
-                  : 'Ce restaurant ne propose pas de livraison. Votre commande sera à récupérer sur place.'}
+                Votre commande sera à récupérer directement au restaurant.
               </p>
             </Card>
           )}

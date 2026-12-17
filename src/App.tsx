@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import AuthScreen from '@/screens/AuthScreen';
@@ -9,6 +9,7 @@ import CartScreen from '@/screens/client/CartScreen';
 import OrderTracking from '@/screens/client/OrderTracking';
 import OrderHistory from '@/screens/client/OrderHistory';
 import ProfileScreen from '@/screens/ProfileScreen';
+import StartScreen from '@/screens/client/StartScreen';
 import RestaurateurDashboard from '@/screens/restaurateur/RestaurateurDashboard';
 import LivreurDashboard from '@/screens/livreur/LivreurDashboard';
 import NotificationBell from '@/components/NotificationBell';
@@ -18,6 +19,7 @@ import { Home, ShoppingCart, Clock, User, UtensilsCrossed, Bike, Bell } from 'lu
 import { Spinner } from '@/components/ui';
 
 type ClientView =
+  | { name: 'start' }
   | { name: 'home' }
   | { name: 'category'; category: Category; restaurant: Restaurant }
   | { name: 'menu'; restaurant: Restaurant }
@@ -52,9 +54,28 @@ export default function App() {
 
 function ClientApp() {
   const { session } = useAuth();
-  const [view, setView] = useState<ClientView>({ name: 'home' });
+  const [view, setView] = useState<ClientView>({ name: 'start' });
   const [toast, setToast] = useState<string | null>(null);
   const [cartCount, setCartCount] = useState(0);
+  const historyRef = useRef<ClientView[]>([]);
+
+  const navigate = useCallback((next: ClientView) => {
+    setView((prev) => {
+      historyRef.current.push(prev);
+      return next;
+    });
+  }, []);
+
+  const goBack = useCallback((fallback?: ClientView) => {
+    if (historyRef.current.length > 0) {
+      const prev = historyRef.current.pop()!;
+      setView(prev);
+    } else if (fallback) {
+      setView(fallback);
+    } else {
+      setView({ name: 'home' });
+    }
+  }, []);
 
   const refreshCartCount = useCallback(async () => {
     if (!session) return;
@@ -84,49 +105,50 @@ function ClientApp() {
   }
 
   const navActive = ['home', 'cart', 'history', 'profile'].includes(view.name) ? view.name : 'home';
+  const showBottomNav = view.name !== 'start';
 
   function handleNavChange(key: string) {
-    if (key === 'home' && (view.name === 'category' || view.name === 'menu' || view.name === 'tracking')) {
-      setView({ name: 'home' });
-      return;
-    }
+    historyRef.current = [];
     setView({ name: key } as ClientView);
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
+    <div className={`min-h-screen bg-slate-50 ${showBottomNav ? 'pb-20' : ''}`}>
+      {view.name === 'start' && (
+        <StartScreen onCommander={() => navigate({ name: 'home' })} />
+      )}
       {view.name === 'home' && (
         <ClientHome
-          onSelectCategory={(cat, resto) => setView({ name: 'category', category: cat, restaurant: resto })}
+          onSelectCategory={(cat, resto) => navigate({ name: 'category', category: cat, restaurant: resto })}
         />
       )}
       {view.name === 'category' && (
         <CategoryProducts
           category={view.category}
           restaurant={view.restaurant}
-          onBack={() => setView({ name: 'home' })}
+          onBack={() => goBack({ name: 'home' })}
           onAddToCart={handleAddToCart}
         />
       )}
       {view.name === 'menu' && (
         <RestaurantMenu
           restaurant={view.restaurant}
-          onBack={() => setView({ name: 'home' })}
+          onBack={() => goBack({ name: 'home' })}
           onAddToCart={handleAddToCart}
         />
       )}
       {view.name === 'cart' && (
         <CartScreen
           userId={session!.user.id}
-          onBack={() => setView({ name: 'home' })}
-          onOrderPlaced={(order: Order) => { refreshCartCount(); setView({ name: 'tracking', orderId: order.id }); }}
+          onBack={() => goBack({ name: 'home' })}
+          onOrderPlaced={(order: Order) => { refreshCartCount(); navigate({ name: 'tracking', orderId: order.id }); }}
         />
       )}
       {view.name === 'tracking' && (
-        <OrderTracking orderId={view.orderId} onBack={() => setView({ name: 'history' })} />
+        <OrderTracking orderId={view.orderId} onBack={() => goBack({ name: 'history' })} />
       )}
       {view.name === 'history' && (
-        <OrderHistory userId={session!.user.id} onSelectOrder={(id) => setView({ name: 'tracking', orderId: id })} />
+        <OrderHistory userId={session!.user.id} onSelectOrder={(id) => navigate({ name: 'tracking', orderId: id })} />
       )}
       {view.name === 'profile' && <ProfileScreen />}
 
@@ -136,16 +158,18 @@ function ClientApp() {
         </div>
       )}
 
-      <BottomNav
-        items={[
-          { key: 'home', icon: Home, label: 'Accueil' },
-          { key: 'cart', icon: ShoppingCart, label: 'Panier', badge: cartCount },
-          { key: 'history', icon: Clock, label: 'Commandes' },
-          { key: 'profile', icon: User, label: 'Profil' },
-        ]}
-        active={navActive}
-        onChange={handleNavChange}
-      />
+      {showBottomNav && (
+        <BottomNav
+          items={[
+            { key: 'home', icon: Home, label: 'Accueil' },
+            { key: 'cart', icon: ShoppingCart, label: 'Panier', badge: cartCount },
+            { key: 'history', icon: Clock, label: 'Commandes' },
+            { key: 'profile', icon: User, label: 'Profil' },
+          ]}
+          active={navActive}
+          onChange={handleNavChange}
+        />
+      )}
     </div>
   );
 }

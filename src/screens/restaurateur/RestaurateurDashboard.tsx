@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import type { Restaurant, Category, Product, Order, OrderItem, Delivery, Ingredient, Supplement, Drink, Sauce } from '@/lib/supabase';
 import { Card, Spinner, Button, Input, Textarea, Select, Badge, EmptyState, Modal } from '@/components/ui';
-import { UtensilsCrossed, Plus, Edit, Trash2, Package, LayoutGrid, Tag, Star, TrendingUp, DollarSign, Clock, Bike, Printer, Leaf, FlaskConical, AlertCircle, Check, CupSoda, Droplet, Search } from 'lucide-react';
+import { UtensilsCrossed, Plus, Edit, Trash2, Package, LayoutGrid, Tag, Star, TrendingUp, DollarSign, Clock, Bike, Printer, Leaf, FlaskConical, AlertCircle, Check, CupSoda, Droplet, Search, User, Phone, Home } from 'lucide-react';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, DELIVERY_STATUS_LABELS, DELIVERY_STATUS_COLORS, formatPrice, formatDate, orderNumber } from '@/lib/constants';
 import NotificationBell from '@/components/NotificationBell';
 import ImageUpload from '@/components/ImageUpload';
@@ -146,7 +146,7 @@ function OverviewTab({ restaurant }: { restaurant: Restaurant }) {
   const cards = [
     { label: 'Commandes totales', value: stats.totalOrders, icon: Package, color: 'text-blue-600 bg-blue-100' },
     { label: 'En cours', value: stats.pendingOrders, icon: Clock, color: 'text-orange-600 bg-orange-100' },
-    { label: 'Chiffre d\'affaires', value: formatPrice(stats.revenue), icon: DollarSign, color: 'text-green-600 bg-green-100' },
+    { label: 'Chiffre d\'affaires',  /*value: formatPrice(stats.revenue),*/ Text:('--'), icon: DollarSign , color: 'text-green-600 bg-green-100' },
     { label: 'Note moyenne', value: stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)} ★` : 'N/A', icon: Star, color: 'text-amber-600 bg-amber-100' },
   ];
 
@@ -179,6 +179,8 @@ function OrdersTab({ restaurantId, restaurantName }: { restaurantId: string; res
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [orderSearch, setOrderSearch] = useState('');
+  const [orderClient, setOrderClient] = useState<{ full_name: string; phone: string | null } | null>(null);
+  const [orderClientLoading, setOrderClientLoading] = useState(false);
 
   const loadOrders = useCallback(async () => {
     const { data } = await supabase
@@ -250,17 +252,18 @@ function OrdersTab({ restaurantId, restaurantName }: { restaurantId: string; res
       const label = catName ? `${catName} — ${item.name}` : item.name;
       const extras: string[] = [];
       if (item.ingredients && item.ingredients.length > 0)
-        extras.push(`<tr><td colspan="2" style="padding-left:16px;font-size:11px;color:#666">Ingrédients: ${item.ingredients.join(', ')}</td></tr>`);
+        extras.push(`<tr><td colspan="2" style="padding-left:8px;font-size:17px;font-weight:900;color:#000">Ingrédients: ${item.ingredients.join(', ')}</td></tr>`);
+      if (item.sauces && item.sauces.length > 0)
+        extras.push(`<tr><td colspan="2" style="padding-left:8px;font-size:17px;font-weight:900;color:#000">Sauces: ${item.sauces.map((s: any) => s.name).join(', ')}</td></tr>`);
       if (item.supplements && item.supplements.length > 0)
         item.supplements.forEach((s: any) => {
-          extras.push(`<tr><td style="padding-left:16px;font-size:11px;color:#666">  + ${s.name}</td><td style="text-align:right;font-size:11px;color:#666">${formatPrice(s.price * item.quantity)}</td></tr>`);
+          extras.push(`<tr><td style="padding-left:8px;font-size:17px;font-weight:900;color:#000">+ ${s.name}</td><td style="text-align:right;font-size:17px;font-weight:900;color:#000">${formatPrice(s.price * item.quantity)}</td></tr>`);
         });
       if (item.drinks && item.drinks.length > 0)
         item.drinks.forEach((d: any) => {
-          extras.push(`<tr><td style="padding-left:16px;font-size:11px;color:#666">  + ${d.name}</td><td style="text-align:right;font-size:11px;color:#666">${formatPrice(d.price * item.quantity)}</td></tr>`);
+          extras.push(`<tr><td style="padding-left:8px;font-size:17px;font-weight:900;color:#000">+ ${d.name}</td><td style="text-align:right;font-size:17px;font-weight:900;color:#000">${formatPrice(d.price * item.quantity)}</td></tr>`);
         });
-      if (item.sauces && item.sauces.length > 0)
-        extras.push(`<tr><td colspan="2" style="padding-left:16px;font-size:11px;color:#666">Sauces: ${item.sauces.map((s: any) => s.name).join(', ')}</td></tr>`);
+      
       return `<tr>
         <td>${item.quantity}× ${label}</td>
         <td style="text-align:right">${formatPrice(item.unit_price * item.quantity)}</td>
@@ -269,16 +272,23 @@ function OrdersTab({ restaurantId, restaurantName }: { restaurantId: string; res
     const num = orderNumber(order.id);
     win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ticket #${num}</title>
       <style>
-        * { font-family: 'Courier New', monospace; }
-        body { width: 80mm; margin: 0 auto; padding: 8px; color: #000; }
-        h1 { font-size: 18px; text-align: center; margin: 0 0 4px; }
-        .info { font-size: 12px; text-align: center; margin-bottom: 8px; color: #333; }
-        table { width: 100%; font-size: 13px; border-collapse: collapse; }
-        td { padding: 2px 0; }
-        .total { border-top: 1px dashed #000; margin-top: 8px; padding-top: 8px; font-size: 16px; font-weight: bold; display: flex; justify-content: space-between; }
-        .addr { font-size: 12px; margin: 8px 0; padding: 4px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; }
-        .footer { text-align: center; font-size: 11px; margin-top: 12px; color: #333; }
-        @media print { body { width: auto; } }
+        @page { size: 58mm auto; margin: 0; }
+        html, body { width: 100%; margin: 0; padding: 0; }
+        * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #000 !important; }
+        body { width: 100%; padding: 1mm 1mm 3mm; color: #000; font-weight: 900; font-size: 19px; line-height: 1.2; text-align: left; }
+        h1 { font-size: 27px; line-height: 1.05; text-align: left; margin: 0 0 7px; font-weight: 900; }
+        .info { font-size: 18px; line-height: 1.2; text-align: left; margin-bottom: 9px; color: #000; font-weight: 900; }
+        table { width: 100%; table-layout: fixed; font-size: 19px; line-height: 1.2; border-collapse: collapse; }
+        td { padding: 5px 0; vertical-align: top; overflow-wrap: anywhere; }
+        td:first-child { width: 72%; padding-right: 5px; }
+        td:last-child { width: 28%; white-space: nowrap; }
+        .total { border-top: 2px dashed #000; margin-top: 9px; padding-top: 10px; font-size: 26px; line-height: 1.1; font-weight: 900; display: flex; justify-content: space-between; }
+        .addr { font-size: 18px; line-height: 1.2; margin: 9px 0; padding: 7px 0; border-top: 2px dashed #000; border-bottom: 2px dashed #000; overflow-wrap: anywhere; }
+        .footer { text-align: left; font-size: 18px; line-height: 1.2; margin-top: 14px; color: #000; font-weight: 900; }
+        @media print {
+          html, body { width: 100% !important; }
+          * { color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
       </style></head><body>
       <h1>${restaurantName}</h1>
       <div class="info">Ticket de caisse<br>${formatDate(order.created_at)}</div>
@@ -432,20 +442,63 @@ function OrdersTab({ restaurantId, restaurantName }: { restaurantId: string; res
                 {order.status === 'ready' && (
                   <DriverAssign orderId={order.id} onAssign={assignDriver} />
                 )}
-                <Button size="sm" variant="ghost" onClick={() => setSelectedOrder(order.id)}>Détails</Button>
+                <Button size="sm" variant="ghost" onClick={async () => {
+                  setSelectedOrder(order.id);
+                  setOrderClient(null);
+                  setOrderClientLoading(true);
+                  const { data: client } = await supabase
+                    .from('profiles')
+                    .select('full_name, phone')
+                    .eq('id', order.client_id)
+                    .maybeSingle();
+                  setOrderClient(client as { full_name: string; phone: string | null } | null);
+                  setOrderClientLoading(false);
+                }}>Détails</Button>
               </div>
             </Card>
             );})}
         </div>
       )}
 
-      <Modal open={!!currentOrder} onClose={() => setSelectedOrder(null)} title="Détails de la commande">
+      <Modal open={!!currentOrder} onClose={() => { setSelectedOrder(null); setOrderClient(null); }} title="Détails de la commande">
         {currentOrder && (
           <div className="space-y-3">
-            <div>
-              <p className="text-sm text-slate-400">Adresse</p>
-              <p className="text-slate-700">{currentOrder.delivery_address.label}</p>
-              <p className="text-slate-700">{currentOrder.delivery_address.street}, {currentOrder.delivery_address.city}</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-slate-400">Numéro de commande</p>
+                <p className="text-lg font-bold text-slate-900">N°{orderNumber(currentOrder.id)}</p>
+              </div>
+              <Badge className={ORDER_STATUS_COLORS[currentOrder.status]}>{ORDER_STATUS_LABELS[currentOrder.status]}</Badge>
+            </div>
+
+            <div className="border-t border-slate-100 pt-3">
+              <p className="text-sm text-slate-400 mb-2">Client</p>
+              {orderClientLoading ? (
+                <p className="text-sm text-slate-400">Chargement...</p>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm text-slate-700">
+                    <User className="w-4 h-4 text-slate-400" />
+                    <span className="font-medium">{orderClient?.full_name ?? '—'}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-slate-700">
+                    <Phone className="w-4 h-4 text-slate-400" />
+                    <span>{orderClient?.phone ?? '—'}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-slate-100 pt-3">
+              <p className="text-sm text-slate-400 mb-2">Adresse de livraison</p>
+              <div className="flex items-start gap-2 text-sm text-slate-700">
+                <Home className="w-4 h-4 text-slate-400 mt-0.5" />
+                <div>
+                  <p className="font-medium">{currentOrder.delivery_address.label}</p>
+                  <p>{currentOrder.delivery_address.street}</p>
+                  <p>{currentOrder.delivery_address.city}{currentOrder.delivery_address.postal_code ? ` ${currentOrder.delivery_address.postal_code}` : ''}</p>
+                </div>
+              </div>
             </div>
             <div className="border-t border-slate-100 pt-3">
               <p className="text-sm text-slate-400 mb-2">Articles</p>
@@ -937,7 +990,7 @@ function ProductFormModal({
                   >
                     <div className="w-8 h-8 rounded-full bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                       {ing.image_url ? (
-                        <img src={ing.image_url} alt={ing.name} className="w-full h-full object-cover" />
+                        <img src={ing.image_url} alt={ing.name} className="w-full h-full object-contain" />
                       ) : (
                         <Leaf className="w-4 h-4 text-slate-300" />
                       )}
@@ -945,53 +998,6 @@ function ProductFormModal({
                     <span className="flex-1 text-xs font-medium text-slate-700 truncate">{ing.name}</span>
                     <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
                       checked ? 'bg-orange-500' : 'border border-slate-300'
-                    }`}>
-                      {checked && <Check className="w-3 h-3 text-white" />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-sm font-medium text-slate-700">Suppléments</label>
-            {restaurantSupplements.length > 0 && (
-              <button type="button" onClick={toggleAllSupplements} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
-                {selectedSuppIds.length === restaurantSupplements.length ? 'Tout désélectionner' : 'Tout sélectionner'}
-              </button>
-            )}
-          </div>
-          {restaurantSupplements.length === 0 ? (
-            <p className="text-xs text-slate-400 italic">Aucun supplément créé. Ajoutez-en dans l'onglet Suppléments.</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              {restaurantSupplements.map((sup) => {
-                const checked = selectedSuppIds.includes(sup.id);
-                return (
-                  <button
-                    key={sup.id}
-                    type="button"
-                    onClick={() => toggleSupplement(sup.id)}
-                    className={`flex items-center gap-2 p-2 rounded-xl border transition-all text-left ${
-                      checked ? 'border-blue-400 bg-blue-50' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
-                      {sup.image_url ? (
-                        <img src={sup.image_url} alt={sup.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <FlaskConical className="w-4 h-4 text-slate-300" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="block text-xs font-medium text-slate-700 truncate">{sup.name}</span>
-                      <span className="block text-[10px] text-orange-600 font-semibold">{formatPrice(sup.price)}</span>
-                    </div>
-                    <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
-                      checked ? 'bg-blue-500' : 'border border-slate-300'
                     }`}>
                       {checked && <Check className="w-3 h-3 text-white" />}
                     </div>
@@ -1028,7 +1034,7 @@ function ProductFormModal({
                   >
                     <div className="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                       {suc.image_url ? (
-                        <img src={suc.image_url} alt={suc.name} className="w-full h-full object-cover" />
+                        <img src={suc.image_url} alt={suc.name} className="w-full h-full object-contain" />
                       ) : (
                         <Droplet className="w-4 h-4 text-slate-300" />
                       )}
@@ -1047,6 +1053,55 @@ function ProductFormModal({
             </div>
           )}
         </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-medium text-slate-700">Suppléments</label>
+            {restaurantSupplements.length > 0 && (
+              <button type="button" onClick={toggleAllSupplements} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
+                {selectedSuppIds.length === restaurantSupplements.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+              </button>
+            )}
+          </div>
+          {restaurantSupplements.length === 0 ? (
+            <p className="text-xs text-slate-400 italic">Aucun supplément créé. Ajoutez-en dans l'onglet Suppléments.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {restaurantSupplements.map((sup) => {
+                const checked = selectedSuppIds.includes(sup.id);
+                return (
+                  <button
+                    key={sup.id}
+                    type="button"
+                    onClick={() => toggleSupplement(sup.id)}
+                    className={`flex items-center gap-2 p-2 rounded-xl border transition-all text-left ${
+                      checked ? 'border-blue-400 bg-blue-50' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                      {sup.image_url ? (
+                        <img src={sup.image_url} alt={sup.name} className="w-full h-full object-contain" />
+                      ) : (
+                        <FlaskConical className="w-4 h-4 text-slate-300" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="block text-xs font-medium text-slate-700 truncate">{sup.name}</span>
+                      <span className="block text-[10px] text-orange-600 font-semibold">{formatPrice(sup.price)}</span>
+                    </div>
+                    <div className={`w-4 h-4 rounded flex items-center justify-center flex-shrink-0 ${
+                      checked ? 'bg-blue-500' : 'border border-slate-300'
+                    }`}>
+                      {checked && <Check className="w-3 h-3 text-white" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
@@ -1074,7 +1129,7 @@ function ProductFormModal({
                   >
                     <div className="w-8 h-8 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                       {drk.image_url ? (
-                        <img src={drk.image_url} alt={drk.name} className="w-full h-full object-cover" />
+                        <img src={drk.image_url} alt={drk.name} className="w-full h-full object-contain" />
                       ) : (
                         <CupSoda className="w-4 h-4 text-slate-300" />
                       )}
@@ -1325,7 +1380,7 @@ function IngredientsTab({ restaurantId }: { restaurantId: string }) {
             <Card key={ing.id} className="p-3 flex items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                 {ing.image_url ? (
-                  <img src={ing.image_url} alt={ing.name} className="w-full h-full object-cover" />
+                  <img src={ing.image_url} alt={ing.name} className="w-full h-full object-contain" />
                 ) : (
                   <Leaf className="w-5 h-5 text-slate-300" />
                 )}
@@ -1463,7 +1518,7 @@ function SupplementsTab({ restaurantId }: { restaurantId: string }) {
             <Card key={sup.id} className="p-3 flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                 {sup.image_url ? (
-                  <img src={sup.image_url} alt={sup.name} className="w-full h-full object-cover" />
+                  <img src={sup.image_url} alt={sup.name} className="w-full h-full object-contain" />
                 ) : (
                   <FlaskConical className="w-5 h-5 text-slate-300" />
                 )}
@@ -1606,7 +1661,7 @@ function DrinksTab({ restaurantId }: { restaurantId: string }) {
             <Card key={drink.id} className="p-3 flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                 {drink.image_url ? (
-                  <img src={drink.image_url} alt={drink.name} className="w-full h-full object-cover" />
+                  <img src={drink.image_url} alt={drink.name} className="w-full h-full object-contain" />
                 ) : (
                   <CupSoda className="w-5 h-5 text-slate-300" />
                 )}
@@ -1746,7 +1801,7 @@ function SaucesTab({ restaurantId }: { restaurantId: string }) {
             <Card key={sauce.id} className="p-3 flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                 {sauce.image_url ? (
-                  <img src={sauce.image_url} alt={sauce.name} className="w-full h-full object-cover" />
+                  <img src={sauce.image_url} alt={sauce.name} className="w-full h-full object-contain" />
                 ) : (
                   <Droplet className="w-5 h-5 text-slate-300" />
                 )}
@@ -1806,6 +1861,7 @@ function RestaurantFormModal({
   const [logoUrl, setLogoUrl] = useState(existing?.logo_url ?? '');
   const [coverUrl, setCoverUrl] = useState(existing?.cover_url ?? '');
   const [backgroundUrl, setBackgroundUrl] = useState(existing?.background_image_url ?? '');
+  const [startPageUrl, setStartPageUrl] = useState(existing?.start_page_image_url ?? '');
   const [isOpen, setIsOpen] = useState(existing?.is_open ?? true);
   const [saving, setSaving] = useState(false);
 
@@ -1814,6 +1870,7 @@ function RestaurantFormModal({
       setName(existing.name); setDescription(existing.description ?? ''); setAddress(existing.address);
       setCity(existing.city); setPhone(existing.phone ?? ''); setLogoUrl(existing.logo_url ?? '');
       setCoverUrl(existing.cover_url ?? ''); setBackgroundUrl(existing.background_image_url ?? '');
+      setStartPageUrl(existing.start_page_image_url ?? '');
       setIsOpen(existing.is_open);
     }
   }, [existing, open]);
@@ -1826,6 +1883,7 @@ function RestaurantFormModal({
       name, description: description || null, address, city,
       phone: phone || null, logo_url: logoUrl || null, cover_url: coverUrl || null,
       background_image_url: backgroundUrl || null,
+      start_page_image_url: startPageUrl || null,
       is_open: isOpen,
     };
     if (existing) {
@@ -1848,9 +1906,10 @@ function RestaurantFormModal({
           <Input label="Ville" value={city} onChange={(e) => setCity(e.target.value)} />
           <Input label="Téléphone" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
-        <ImageUpload label="Logo" value={logoUrl} onChange={setLogoUrl} folder={`logos/${profile?.id ?? 'temp'}`} />
-        <ImageUpload label="Image de couverture" value={coverUrl} onChange={setCoverUrl} folder={`covers/${existing?.id ?? 'new'}`} />
-        <ImageUpload label="Image d'arrière-plan" value={backgroundUrl} onChange={setBackgroundUrl} folder={`backgrounds/${existing?.id ?? 'new'}`} />
+        <ImageUpload label="Logo" value={logoUrl} onChange={(url) => setLogoUrl(url ?? '')} folder={`logos/${profile?.id ?? 'temp'}`} />
+        <ImageUpload label="Image de couverture" value={coverUrl} onChange={(url) => setCoverUrl(url ?? '')} folder={`covers/${existing?.id ?? 'new'}`} />
+        <ImageUpload label="Image d'arrière-plan" value={backgroundUrl} onChange={(url) => setBackgroundUrl(url ?? '')} folder={`backgrounds/${existing?.id ?? 'new'}`} />
+        <ImageUpload label="Thème page d'accueil" value={startPageUrl} onChange={(url) => setStartPageUrl(url ?? '')} folder={`startpage/${existing?.id ?? 'new'}`} />
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} className="w-4 h-4 accent-orange-500" />
           Restaurant ouvert

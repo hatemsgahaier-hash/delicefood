@@ -198,7 +198,7 @@ export default function OrderTracking({
       <div className="flex gap-3">
         {canCancel && (
           <Button variant="outline" onClick={cancelOrder} className="flex-1">
-            <X className="w-4 h-4 mr-1" /> Annuler
+            <X className="w-4 h-4 mr-1" /> Annuler la Commande
           </Button>
         )}
         {canReview && (

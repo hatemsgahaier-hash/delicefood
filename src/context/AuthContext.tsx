@@ -7,7 +7,7 @@ interface AuthContextValue {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string, role: Role, phone?: string, vehicleInfo?: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, fullName: string, role: Role, phone?: string, vehicleInfo?: string, address?: string, city?: string, postalCode?: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [session]);
 
-  const signUp: AuthContextValue['signUp'] = async (email, password, fullName, role, phone, vehicleInfo) => {
+  const signUp: AuthContextValue['signUp'] = async (email, password, fullName, role, phone, vehicleInfo, address, city, postalCode) => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
@@ -68,6 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role,
           phone: phone ?? null,
           vehicle_info: role === 'livreur' ? vehicleInfo ?? null : null,
+          address: address ?? null,
+          city: city ?? null,
+          postal_code: postalCode ?? null,
         },
       },
     });

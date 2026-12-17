@@ -247,7 +247,7 @@ export default function CategoryProducts({
                         >
                           <div className="w-8 h-8 rounded-full bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                             {img ? (
-                              <img src={img} alt={ing} className="w-full h-full object-cover" />
+                              <img src={img} alt={ing} className="w-full h-full object-contain" />
                             ) : (
                               <Leaf className="w-4 h-4 text-slate-300" />
                             )}
@@ -281,7 +281,7 @@ export default function CategoryProducts({
                         >
                           <div className="w-8 h-8 rounded-full bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                             {s.image_url ? (
-                              <img src={s.image_url} alt={s.name} className="w-full h-full object-cover" />
+                              <img src={s.image_url} alt={s.name} className="w-full h-full object-contain" />
                             ) : (
                               <Droplet className="w-4 h-4 text-slate-300" />
                             )}
@@ -308,7 +308,7 @@ export default function CategoryProducts({
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                             {s.image_url ? (
-                              <img src={s.image_url} alt={s.name} className="w-full h-full object-cover" />
+                              <img src={s.image_url} alt={s.name} className="w-full h-full object-contain" />
                             ) : (
                               <FlaskConical className="w-4 h-4 text-slate-300" />
                             )}
@@ -339,7 +339,7 @@ export default function CategoryProducts({
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden flex-shrink-0 flex items-center justify-center">
                             {d.image_url ? (
-                              <img src={d.image_url} alt={d.name} className="w-full h-full object-cover" />
+                              <img src={d.image_url} alt={d.name} className="w-full h-full object-contain" />
                             ) : (
                               <CupSoda className="w-4 h-4 text-slate-300" />
                             )}
